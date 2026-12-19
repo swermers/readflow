@@ -2,7 +2,7 @@
 
 import { useEffect, useState, Suspense, useCallback } from 'react';
 import { createClient } from '@/utils/supabase/client';
-import { User, Mail, LogOut, Loader2, Save, RefreshCw, AlertTriangle, Tag, CalendarClock, Wallet, ArrowDownRight, ArrowUpRight, Trash2, ShieldAlert, ChevronDown, ChevronRight, X, Copy, Check, Inbox, Lock, Volume2 } from 'lucide-react';
+import { User, Mail, LogOut, Loader2, Save, RefreshCw, AlertTriangle, Tag, CalendarClock, Wallet, ArrowDownRight, ArrowUpRight, Trash2, ShieldAlert, ChevronDown, ChevronRight, X, Copy, Check, Inbox, Lock, Volume2, Tablet } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { triggerToast } from '@/components/Toast';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -71,9 +71,14 @@ function SettingsContent() {
   const [forwardingEmail, setForwardingEmail] = useState<string | null>(null);
   const [forwardingCopied, setForwardingCopied] = useState(false);
   const [regeneratingAlias, setRegeneratingAlias] = useState(false);
+  const [kindleEmail, setKindleEmail] = useState('');
+  const [savedKindleEmail, setSavedKindleEmail] = useState<string | null>(null);
+  const [kindleFromAddress, setKindleFromAddress] = useState('digest@readflow.app');
+  const [savingKindleEmail, setSavingKindleEmail] = useState(false);
+  const [kindleFromCopied, setKindleFromCopied] = useState(false);
   const [gmailSectionOpen, setGmailSectionOpen] = useState<boolean | null>(null);
 
-  const COLLAPSIBLE_SECTIONS = ['profile', 'security', 'listening-voice', 'brief-schedule', 'gmail-sync', 'danger-zone'] as const;
+  const COLLAPSIBLE_SECTIONS = ['profile', 'security', 'kindle', 'listening-voice', 'brief-schedule', 'gmail-sync', 'danger-zone'] as const;
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
 
   const toggleSection = (section: string) => {
@@ -271,9 +276,56 @@ function SettingsContent() {
     setRegeneratingAlias(false);
   };
 
+  const loadKindleSettings = useCallback(async () => {
+    try {
+      const res = await fetch('/api/send-to-kindle', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        setKindleEmail(data.kindleEmail || '');
+        setSavedKindleEmail(data.kindleEmail || null);
+        if (data.fromAddress) setKindleFromAddress(data.fromAddress);
+      }
+    } catch {
+      // best effort
+    }
+  }, []);
+
+  const handleSaveKindleEmail = async (clear = false) => {
+    setSavingKindleEmail(true);
+    try {
+      const valueToSave = clear ? null : kindleEmail.trim() || null;
+      const res = await fetch('/api/profile/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kindle_email: valueToSave }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        triggerToast(data?.error || 'Could not save Kindle email');
+      } else {
+        const normalized = valueToSave ? valueToSave.toLowerCase() : null;
+        setKindleEmail(normalized || '');
+        setSavedKindleEmail(normalized);
+        triggerToast(normalized ? 'Kindle email saved' : 'Kindle email cleared');
+      }
+    } catch {
+      triggerToast('Could not save Kindle email');
+    } finally {
+      setSavingKindleEmail(false);
+    }
+  };
+
+  const handleCopyKindleFrom = () => {
+    navigator.clipboard.writeText(kindleFromAddress);
+    setKindleFromCopied(true);
+    triggerToast('Sender email copied');
+    setTimeout(() => setKindleFromCopied(false), 2000);
+  };
+
   useEffect(() => {
     loadProfile();
     loadForwardingEmail();
+    loadKindleSettings();
     handleGmailCallbackResult();
     handlePurchaseResult();
     void refreshAiUsage();
@@ -1135,6 +1187,81 @@ function SettingsContent() {
             </p>
           </div>
         </div>}
+        </section>
+
+        {/* ─── Send to Kindle ─── */}
+        <section id="kindle" className="pt-12 border-t border-line scroll-mt-8">
+          <button onClick={() => toggleSection('kindle')} className="w-full text-left grid grid-cols-1 md:grid-cols-12 gap-8">
+            <div className="md:col-span-4">
+              <h3 className="font-bold text-lg text-ink flex items-center gap-2">
+                {collapsedSections.has('kindle') ? <ChevronRight className="w-5 h-5 text-ink-faint" /> : <ChevronDown className="w-5 h-5 text-ink-faint" />}
+                <Tablet className="w-5 h-5 text-ink-faint" />
+                Send to Kindle
+              </h3>
+              <p className="text-sm text-ink-faint mt-1 ml-7">
+                Send any newsletter issue or ebook straight to your Kindle in one tap.
+              </p>
+            </div>
+          </button>
+          {!collapsedSections.has('kindle') && <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mt-8">
+            <div className="md:col-span-4" />
+            <div className="md:col-span-8 rounded-2xl bg-surface-raised border border-line p-6 space-y-4">
+              <div>
+                <label htmlFor="kindle-email-input" className="block text-label uppercase text-ink-faint mb-2">
+                  Kindle Email Address
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    id="kindle-email-input"
+                    type="email"
+                    value={kindleEmail}
+                    onChange={(e) => setKindleEmail(e.target.value)}
+                    placeholder="yourname@kindle.com"
+                    className="flex-1 border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-accent focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleSaveKindleEmail(false)}
+                    disabled={savingKindleEmail}
+                    className="inline-flex items-center justify-center gap-2 bg-ink px-4 py-2.5 text-label uppercase text-surface hover:opacity-90 transition-opacity disabled:opacity-50"
+                  >
+                    {savingKindleEmail ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                    Save
+                  </button>
+                  {savedKindleEmail && (
+                    <button
+                      type="button"
+                      onClick={() => handleSaveKindleEmail(true)}
+                      disabled={savingKindleEmail}
+                      className="inline-flex items-center justify-center border border-line px-3 py-2.5 text-label uppercase text-ink-faint hover:text-red-500 hover:border-red-400 transition-colors disabled:opacity-50"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-line bg-surface p-4 space-y-2 text-xs text-ink-muted">
+                <p className="font-semibold text-ink">One-time Amazon setup:</p>
+                <p>
+                  Add ReadFlow&apos;s sending email address to your Approved Personal Document E-mail List in Amazon (Manage Your Content and Devices &gt; Preferences &gt; Personal Document Settings), or Amazon will reject deliveries.
+                </p>
+                <div className="flex items-center gap-2 pt-1">
+                  <code className="flex-1 border border-line bg-surface-raised px-3 py-2 font-mono text-xs text-ink select-all">
+                    {kindleFromAddress}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={handleCopyKindleFrom}
+                    className="px-3 py-2 border border-line hover:border-line-strong transition-colors"
+                    title="Copy sender email"
+                  >
+                    {kindleFromCopied ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5 text-ink-faint" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>}
         </section>
 
         {/* ─── Listening Voice ─── */}

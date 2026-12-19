@@ -2,6 +2,7 @@ import { createClient } from '@/utils/supabase/server';
 import { notFound } from 'next/navigation';
 import BackNavButton from '@/components/BackNavButton';
 import EbookReader from './EbookReader';
+import SendToKindleButton from '@/components/SendToKindleButton';
 
 export default async function EbookPage({ params }: { params: { id: string } }) {
   const supabase = await createClient();
@@ -39,7 +40,9 @@ export default async function EbookPage({ params }: { params: { id: string } }) 
               <p className="text-[10px] text-ink-faint truncate">{ebook.author}</p>
             )}
           </div>
-          <div className="w-16 shrink-0" /> {/* Spacer for centering */}
+          <div className="shrink-0">
+            <SendToKindleButton ebookId={ebook.id} compact />
+          </div>
         </div>
       </div>
 

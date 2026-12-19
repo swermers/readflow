@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Archive, BookmarkCheck, Globe, Check, Trash2 } from 'lucide-react';
 import { triggerToast } from '@/components/Toast';
+import SendToKindleButton from '@/components/SendToKindleButton';
 
 interface IssueActionsProps {
   issueId: string;
@@ -89,6 +90,7 @@ export default function IssueActions({ issueId, currentStatus, senderWebsite }: 
       </div>
 
       <div className="flex items-center gap-4">
+        <SendToKindleButton issueId={issueId} />
         {senderWebsite && (
           <a
             href={senderWebsite}

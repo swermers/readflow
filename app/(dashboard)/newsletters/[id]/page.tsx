@@ -6,6 +6,7 @@ import IssueActions from './IssueActions';
 import HighlightableContent from '@/components/HighlightableContent';
 import AISummaryCard from '@/components/AISummaryCard';
 import BackNavButton from '@/components/BackNavButton';
+import SendToKindleButton from '@/components/SendToKindleButton';
 
 /** Convert plain text to basic HTML with clickable links (used when body_html is empty) */
 function textToHtml(text: string): string {
@@ -48,14 +49,17 @@ export default async function NewsletterPage({ params }: { params: { id: string 
             className="inline-flex items-center gap-2 text-label uppercase text-ink-faint hover:text-accent transition-colors"
             iconClassName="w-4 h-4"
           />
-          <span className="text-xs text-ink-faint flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5" />
-            {new Date(email.received_at).toLocaleDateString(undefined, {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            })}
-          </span>
+          <div className="flex items-center gap-4">
+            <SendToKindleButton issueId={email.id} compact />
+            <span className="text-xs text-ink-faint flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5" />
+              {new Date(email.received_at).toLocaleDateString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              })}
+            </span>
+          </div>
         </div>
       </div>
 
